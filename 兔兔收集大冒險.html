@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>兔兔收集大冒險</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#f2f8ee;font-family:system-ui,"Microsoft JhengHei",sans-serif;color:#284b32;text-align:center}
+main{max-width:520px;margin:auto}.stats{display:flex;gap:8px;margin:12px 0}.stats div{flex:1;padding:12px 5px;border-radius:12px;background:#fff2cf;font-weight:bold}
+canvas{width:100%;height:auto;display:block;border-radius:16px;background:#bce9ff;touch-action:none}
+.controls{display:flex;gap:18px;justify-content:center;margin:12px}.controls button,#start{border:0;border-radius:14px;padding:12px 24px;background:#dff1d5;color:#285a35;font-size:20px;font-weight:bold;cursor:pointer}
+#overlay{position:absolute;inset:0;background:#173c2bcc;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:16px;padding:20px}
+#overlay h2{font-size:28px;margin:8px}#overlay p{line-height:1.7}#start{background:#ffdc75;color:#553a14;font-size:17px}
+.stage{position:relative}#hint{font-size:14px;color:#56745c}
+</style>
+</head>
+<body>
+<main>
+<h1>🐰 兔兔收集大冒險</h1>
+<p>收集紅蘿蔔，躲開石頭！看看你能拿到幾分吧！</p>
+<div class="stats"><div>🥕 得分 <span id="score">0</span></div><div>⏱️ 時間 <span id="time">45</span></div><div>🏆 最高 <span id="best">0</span></div></div>
+<div class="stage">
+<canvas id="game" width="480" height="600"></canvas>
+<div id="overlay"><div style="font-size:60px">🐰</div><h2 id="title">兔兔收集大冒險</h2><p id="message">使用左右方向鍵移動兔兔。<br>收集紅蘿蔔，避開石頭！</p><button id="start">▶ 開始遊戲</button></div>
+</div>
+<div class="controls"><button id="left">⬅️</button><button id="right">➡️</button></div>
+<p id="hint">電腦：使用 ← → 或 A、D 移動。手機：按住下方方向鍵。</p>
+<p>碰到紅蘿蔔 +1 分；碰到石頭會暫時減速。</p>
+</main>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let player={x:240,y:510},items=[],score=0,time=45,active=false,keys={},last=0,spawn=0,clock=0,slow=0,raf=0;
+let best=0;try{best=Number(localStorage.getItem('bunny-best')||0)}catch(e){}
+$('best').textContent=best;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function draw(){
+ ctx.clearRect(0,0,480,600);
+ let sky=ctx.createLinearGradient(0,0,0,600);sky.addColorStop(0,'#b8eaff');sky.addColorStop(1,'#e7f8d1');ctx.fillStyle=sky;ctx.fillRect(0,0,480,600);
+ ctx.fillStyle='#fff';for(let i=0;i<5;i++){let x=(i*123+clock*8)%550-30,y=55+(i%3)*62;ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.arc(x+20,y-8,22,0,7);ctx.arc(x+42,y,16,0,7);ctx.fill()}
+ ctx.fillStyle='#9bd779';ctx.beginPath();ctx.ellipse(240,610,310,150,0,Math.PI,0);ctx.fill();
+ ctx.strokeStyle='#82c76b';ctx.lineWidth=2;for(let i=0;i<15;i++){let x=(i*43)%480,y=180+(i*79+clock*20)%410;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5,y-12);ctx.moveTo(x,y);ctx.lineTo(x+6,y-9);ctx.stroke()}
+ items.forEach(o=>{if(o.type==='carrot'){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(Math.sin(clock*5+o.x)*.13);ctx.fillStyle='#299d49';ctx.fillRect(-3,-19,6,17);ctx.fillRect(-12,-17,8,12);ctx.fillRect(4,-17,8,12);ctx.fillStyle='#ff922e';ctx.beginPath();ctx.moveTo(-11,-8);ctx.lineTo(11,-8);ctx.lineTo(0,22);ctx.closePath();ctx.fill();ctx.strokeStyle='#e87520';ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(-2,3);ctx.moveTo(4,6);ctx.lineTo(1,9);ctx.stroke();ctx.restore()}else{ctx.fillStyle='#777f88';ctx.beginPath();ctx.ellipse(o.x,o.y,17,13,0,0,7);ctx.fill();ctx.fillStyle='#aeb7bf';ctx.beginPath();ctx.ellipse(o.x-5,o.y-4,7,4,-.4,0,7);ctx.fill()}});
+ ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(-10,-30,8,24,-.2,0,7);ctx.ellipse(10,-30,8,24,.2,0,7);ctx.fill();ctx.fillStyle='#f4b9ca';ctx.beginPath();ctx.ellipse(-10,-30,4,16,-.2,0,7);ctx.ellipse(10,-30,4,16,.2,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.fill();ctx.fillStyle='#302b35';ctx.beginPath();ctx.arc(-8,-4,3,0,7);ctx.arc(8,-4,3,0,7);ctx.fill();ctx.fillStyle='#ff91a8';ctx.beginPath();ctx.arc(0,4,4,0,7);ctx.fill();ctx.strokeStyle='#8a6262';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,7,5,.2,2.9);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-20,15,8,0,7);ctx.arc(20,15,8,0,7);ctx.fill();ctx.restore();
+}
+function spawnItem(){items.push({x:rand(30,450),y:-30,type:Math.random()<.73?'carrot':'rock',speed:rand(150,230)})}
+function end(){active=false;cancelAnimationFrame(raf);if(score>best){best=score;try{localStorage.setItem('bunny-best',best)}catch(e){}}$('best').textContent=best;$('title').textContent='🎉 遊戲結束！';$('message').innerHTML='你收集了 <b>'+score+'</b> 根紅蘿蔔！<br>'+(score>=20?'太厲害了！你是收集高手！':'再玩一次，挑戰更高分！');$('start').textContent='🔄 再玩一次';$('overlay').style.display='flex';draw()}
+function frame(ts){if(!active)return;let dt=Math.min((ts-last)/1000,.04);last=ts;clock+=dt;spawn+=dt;if(spawn>.72){spawn=0;spawnItem()}time-=dt;if(time<=0){time=0;$('time').textContent=0;end();return}let dir=(keys.right?1:0)-(keys.left?1:0);player.x=Math.max(25,Math.min(455,player.x+dir*290*dt*(slow>0?.5:1)));if(slow>0)slow-=dt;items=items.filter(o=>{o.y+=o.speed*dt;if(Math.abs(o.x-player.x)<29&&Math.abs(o.y-player.y)<32){if(o.type==='carrot'){score++;$('score').textContent=score}else slow=1.2;return false}return o.y<640});$('time').textContent=Math.ceil(time);draw();raf=requestAnimationFrame(frame)}
+function start(){cancelAnimationFrame(raf);score=0;time=45;clock=0;spawn=0;slow=0;items=[];player.x=240;$('score').textContent=0;$('time').textContent=45;$('overlay').style.display='none';active=true;last=performance.now();raf=requestAnimationFrame(frame)}
+$('start').addEventListener('click',start);
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','a','d','A','D'].includes(e.key)){e.preventDefault();keys[e.key.toLowerCase()==='arrowleft'||e.key.toLowerCase()==='a'?'left':'right']=true}});
+window.addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','a','d','A','D'].includes(e.key)){keys.left=false;keys.right=false}});
+function hold(id,dir){let b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();keys[dir]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[dir]=false))}
+hold('left','left');hold('right','right');draw();
+</script>
+</body></html>
